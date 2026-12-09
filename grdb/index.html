@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALT-Garderob — Цифрлық гардероб жүйесі</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --primary: #0f294a;
+            --accent: #1d63dc;
+            --bg: #f3f6fb;
+            --card: #ffffff;
+            --success: #16a34a;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { margin: 0; background: var(--bg); color: #1e293b; }
+        header {
+            background: var(--primary); color: white; padding: 14px 24px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        header h1 { margin: 0; font-size: 20px; }
+        .badge-load {
+            padding: 6px 14px; border-radius: 20px; font-weight: 600; font-size: 13px; background: #1e3a5f;
+        }
+        .tabs {
+            display: flex; gap: 8px; padding: 16px 24px 0; max-width: 1100px; margin: 0 auto; flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 10px 18px; border: none; border-radius: 10px; cursor: pointer;
+            font-weight: 600; background: #e2e8f0; color: #334155;
+        }
+        .tab-btn.active { background: var(--accent); color: white; }
+        .container { max-width: 1100px; margin: 16px auto; padding: 0 24px 40px; }
+        .panel { display: none; }
+        .panel.active { display: block; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 20px; }
+        .card {
+            background: var(--card); border-radius: 14px; padding: 20px;
+            box-shadow: 0 4px 14px rgba(15, 41, 74, 0.06);
+        }
+        .card h2 { margin-top: 0; font-size: 18px; color: var(--primary); }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #475569; }
+        select, input {
+            width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px;
+            font-size: 15px; margin-bottom: 14px;
+        }
+        .btn {
+            width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 15px;
+            font-weight: 600; cursor: pointer; background: var(--accent); color: white;
+        }
+        .btn-success { background: var(--success); }
+        .btn-outline { background: transparent; border: 1.5px solid var(--accent); color: var(--accent); }
+        .qr-box {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px; border: 2px dashed #cbd5e1; border-radius: 14px; margin: 12px 0; background: #f8fafc;
+        }
+        .status-pill {
+            display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; margin-top: 10px;
+        }
+        .status-stored { background: #dcfce7; color: #166534; }
+        .status-free { background: #e2e8f0; color: #475569; }
+        .alert {
+            padding: 14px; border-radius: 10px; margin-top: 14px; font-weight: 600; display: none;
+        }
+        .alert.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .alert.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { color: #64748b; font-weight: 600; }
+        .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .kpi-box { background: #f8fafc; padding: 14px; border-radius: 12px; border: 1px solid #e2e8f0; }
+        .kpi-box span { font-size: 12px; color: #64748b; }
+        .kpi-box strong { display: block; font-size: 22px; color: var(--primary); margin-top: 4px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>ALT-Garderob • Цифрлық гардероб жүйесі</h1>
+    <div class="badge-load" id="headerLoad">Жүктеме: есептелуде...</div>
+</header>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('student', this)">📱 Студент / Оқытушы (QR)</button>
+    <button class="tab-btn" onclick="switchTab('staff', this)">🖥️ Қызметкер планшеті</button>
+    <button class="tab-btn" onclick="switchTab('admin', this)">📊 Әкімші және CSV есеп</button>
+</div>
+
+<div class="container">
+    <div id="student" class="panel active">
+        <div class="grid">
+            <div class="card">
+                <h2>Университет SSO арқылы кіру</h2>
+                <label>Пайдаланушыны таңдаңыз:</label>
+                <select id="studentSelect" onchange="renderStudentCard()"></select>
+                <div class="qr-box">
+                    <div id="qrcode"></div>
+                    <div id="qrCodeText" style="margin-top:10px; font-weight:700; color:#0f294a;"></div>
+                    <div id="studentStatusPill" class="status-pill status-free">Киім өткізілмеген</div>
+                </div>
+                <p style="font-size:13px; color:#64748b; text-align:center;">
+                    Осы QR-кодты гардероб қызметкеріне көрсетіңіз. Жүйе бос ілгішті автоматты түрде таңдайды.
+                </p>
+            </div>
+
+            <div class="card">
+                <h2>Ағымдағы гардероб жағдайы</h2>
+                <div class="kpi-row">
+                    <div class="kpi-box">
+                        <span>Жүктеме деңгейі</span>
+                        <strong id="stLoadLevel">—</strong>
+                    </div>
+                    <div class="kpi-box">
+                        <span>Бос ілгіштер</span>
+                        <strong id="stFreeSlots">—</strong>
+                    </div>
+                </div>
+                <div style="background:#eff6ff; padding:14px; border-radius:10px; font-size:14px; color:#1e40af;">
+                    <strong>Кептеліссіз ағын нұсқаулығы:</strong><br>
+                    • <b>1-терезе:</b> Киім өткізу (Қабылдау)<br>
+                    • <b>2-терезе:</b> Киім алу (Қайтару)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="staff" class="panel">
+        <div class="grid">
+            <div class="card">
+                <h2>QR сканерлеу / ID бойынша іздеу</h2>
+                <label>QR-код немесе Студент ID / Аты-жөні:</label>
+                <input type="text" id="scanInput" placeholder="Мысалы: 250101 немесе Төлеш Жәнібек">
+                <button class="btn btn-success" onclick="processScan()">⚡ Сканерлеу / Растау</button>
+                <div id="scanAlert" class="alert"></div>
+
+                <hr style="margin:20px 0; border:0; border-top:1px solid #e2e8f0;">
+                <label>Жылдам тест (Пайдаланушыны басып тексеру):</label>
+                <div id="quickUserButtons" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+            </div>
+
+            <div class="card">
+                <h2>Қазір сақтауда тұрған киімдер</h2>
+                <table>
+                    <thead>
+                        <tr><th>Орын</th><th>Иесі</th><th>Әрекет</th></tr>
+                    </thead>
+                    <tbody id="activeItemsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin" class="panel">
+        <div class="kpi-row">
+            <div class="kpi-box"><span>Жалпы ілгіш саны</span><strong id="admTotal">0</strong></div>
+            <div class="kpi-box"><span>Сақтауда</span><strong id="admOccupied">0</strong></div>
+            <div class="kpi-box"><span>Орташа қызмет уақыты</span><strong id="admAvgTime">0 сек</strong></div>
+            <div class="kpi-box"><span>Жүктеме</span><strong id="admLoadPct">0%</strong></div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h2>Жаңа студент/оқытушы қосу</h2>
+                <label>Университет ID:</label>
+                <input type="text" id="newUserId" placeholder="Мысалы: 250106">
+                <label>Аты-жөні:</label>
+                <input type="text" id="newUserName" placeholder="Мысалы: Асқар Болатұлы">
+                <button class="btn" onclick="addNewUser()">+ Жүйеге қосу</button>
+                <div id="userAlert" class="alert"></div>
+            </div>
+
+            <div class="card">
+                <h2>Есептер және соңғы операциялар</h2>
+                <a href="/api/export-csv" style="text-decoration:none;">
+                    <button class="btn btn-outline" style="margin-bottom:14px;">📥 CSV есепті жүктеу (Excel)</button>
+                </a>
+                <table>
+                    <thead>
+                        <tr><th>Уақыт</th><th>Пайдаланушы</th><th>Түрі</th><th>Орын</th><th>Сек</th></tr>
+                    </thead>
+                    <tbody id="logsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let globalState = null;
+
+    function switchTab(tabId, btn) {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    async function loadState() {
+        const res = await fetch('/api/state');
+        globalState = await res.json();
+
+        document.getElementById('headerLoad').innerText =
+            `Жүктеме: ${globalState.load_level} (${globalState.occupied_slots}/${globalState.total_slots} орын)`;
+        document.getElementById('stLoadLevel').innerText = globalState.load_level;
+        document.getElementById('stFreeSlots').innerText = `${globalState.free_slots} / ${globalState.total_slots}`;
+
+        document.getElementById('admTotal').innerText = globalState.total_slots;
+        document.getElementById('admOccupied').innerText = globalState.occupied_slots;
+        document.getElementById('admAvgTime').innerText = `${globalState.avg_duration} сек`;
+        document.getElementById('admLoadPct').innerText = `${globalState.load_percent}%`;
+
+        const select = document.getElementById('studentSelect');
+        const prevVal = select.value;
+        select.innerHTML = '';
+        globalState.users.forEach(u => {
+            const opt = document.createElement('option');
+            opt.value = u.user_id;
+            opt.textContent = `${u.full_name} (ID: ${u.user_id})`;
+            select.appendChild(opt);
+        });
+        if (prevVal) select.value = prevVal;
+        renderStudentCard();
+
+        const qBtns = document.getElementById('quickUserButtons');
+        qBtns.innerHTML = '';
+        globalState.users.forEach(u => {
+            const b = document.createElement('button');
+            b.className = 'tab-btn';
+            b.style.fontSize = '12px';
+            b.textContent = `${u.full_name} (${u.user_id})`;
+            b.onclick = () => {
+                document.getElementById('scanInput').value = u.user_id;
+                processScan();
+            };
+            qBtns.appendChild(b);
+        });
+
+        const activeTbody = document.getElementById('activeItemsTable');
+        activeTbody.innerHTML = globalState.active_items.length ? '' : '<tr><td colspan="3">Қазір сақтауда киім жоқ</td></tr>';
+        globalState.active_items.forEach(item => {
+            activeTbody.innerHTML += `
+                <tr>
+                    <td><b>${item.zone_name}, №${item.hanger_number}</b></td>
+                    <td>${item.full_name}<br><small style="color:#64748b">${item.qr_token}</small></td>
+                    <td><button class="tab-btn" onclick="quickReturn('${item.user_id}')">Қайтару</button></td>
+                </tr>
+            `;
+        });
+
+        const logsTbody = document.getElementById('logsTable');
+        logsTbody.innerHTML = '';
+        globalState.logs.forEach(l => {
+            const typeText = l.action_type === 'CHECK_IN' ? 'Қабылдау' : 'Қайтару';
+            logsTbody.innerHTML += `
+                <tr>
+                    <td>${l.recorded_at.split(' ')[1]}</td>
+                    <td>${l.full_name}</td>
+                    <td>${typeText}</td>
+                    <td>${l.zone_name}, №${l.hanger_number}</td>
+                    <td>${l.duration_sec} с</td>
+                </tr>
+            `;
+        });
+    }
+
+    function renderStudentCard() {
+        if (!globalState) return;
+        const userId = document.getElementById('studentSelect').value;
+        const active = globalState.active_items.find(i => i.user_id === userId);
+        const qrText = active ? active.qr_token : `ALT-${userId}`;
+
+        const qrContainer = document.getElementById('qrcode');
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, { text: qrText, width: 150, height: 150 });
+        document.getElementById('qrCodeText').innerText = qrText;
+
+        const pill = document.getElementById('studentStatusPill');
+        if (active) {
+            pill.className = 'status-pill status-stored';
+            pill.innerText = `Сақтауда: ${active.zone_name}, №${active.hanger_number}`;
+        } else {
+            pill.className = 'status-pill status-free';
+            pill.innerText = 'Киім өткізілмеген (QR өткізуге дайын)';
+        }
+    }
+
+    async function processScan() {
+        const query = document.getElementById('scanInput').value;
+        const alertBox = document.getElementById('scanAlert');
+        const res = await fetch('/api/scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query })
+        });
+        const data = await res.json();
+        alertBox.className = 'alert ' + (data.ok ? 'ok' : 'err');
+        alertBox.innerText = data.message + (data.duration ? ` (${data.duration} сек)` : '');
+        if (data.ok) {
+            document.getElementById('scanInput').value = '';
+            await loadState();
+        }
+    }
+
+    function quickReturn(userId) {
+        document.getElementById('scanInput').value = userId;
+        processScan();
+    }
+
+    async function addNewUser() {
+        const user_id = document.getElementById('newUserId').value;
+        const full_name = document.getElementById('newUserName').value;
+        const alertBox = document.getElementById('userAlert');
+
+        const res = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id, full_name })
+        });
+        const data = await res.json();
+        alertBox.className = 'alert ' + (data.ok ? 'ok' : 'err');
+        alertBox.innerText = data.message;
+        if (data.ok) {
+            document.getElementById('newUserId').value = '';
+            document.getElementById('newUserName').value = '';
+            await loadState();
+        }
+    }
+
+    loadState();
+</script>
+</body>
+</html>
